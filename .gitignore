@@ -1,0 +1,15 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Local virtual environment (isolated libraries)
+.venv/
+env/
+venv/
+ENV/
+
+# Temporary files and logs
+*.tmp
+*.log
+.pytest_cache/
