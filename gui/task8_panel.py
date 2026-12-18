@@ -2,14 +2,30 @@ import tkinter as tk
 from tkinter import filedialog, ttk
 from core.task7_operations import load_record
 from core.task8_operations import design_filter, filter_both, read_specs
+from core import task8_operations as fir
+from core.task5_operations import convolve_signals
+from core.task6_operations import fourier_transform
 from core.lab_checks import FIR, fir_checks
 from core.signal_io import write_signal
 from .lab_panel import LabPanel
 
 
 class Task8Panel(LabPanel):
+    calculations = {
+        "FIR coefficients and symmetry": design_filter,
+        "Window selection from attenuation": fir.select_window,
+        "Filter length N": fir.filter_length,
+        "Cutoff adjustment and normalization": fir.normalized_edges,
+        "Ideal impulse response hd[n]": fir.ideal_response,
+        "Window weights w[n]": fir.window_weight,
+        "Direct convolution (Task 5)": convolve_signals,
+        "Zero padding, DFT product and IDFT": filter_both,
+        "Shared DFT and IDFT formula (Task 6)": fourier_transform,
+    }
+
     def __init__(self, parent):
         super().__init__(parent)
+        self.button("Show calculation code", self.show_calculation_code)
         self.source = self.field("Signal to filter", FIR / "Testcase 2/ecg400.txt", filedialog.askopenfilename)
         self.kind = tk.StringVar(self, value="Low pass")
         ttk.Label(self.controls, text="Filter type").pack(anchor="w")

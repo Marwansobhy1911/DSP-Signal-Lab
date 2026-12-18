@@ -1,5 +1,7 @@
 """Shared controls for correlation and filtering."""
 
+import inspect
+from pathlib import Path
 import tkinter as tk
 from tkinter import messagebox, ttk
 from .plot import SignalPlot
@@ -43,3 +45,38 @@ class LabPanel(ttk.Frame):
         results = checks()
         message = "\n".join(f"{'PASS' if passed else 'FAIL'}  {name}" for name, passed in results)
         messagebox.showinfo("Lab verification", message, parent=self)
+
+    def show_calculation_code(self):
+        """Display the actual implementation and its current location."""
+        window = tk.Toplevel(self)
+        window.title("Calculation code")
+        window.geometry("850x520")
+        window.columnconfigure(0, weight=1)
+        window.rowconfigure(2, weight=1)
+        picker = ttk.Combobox(window, values=list(self.calculations), state="readonly")
+        picker.grid(row=0, column=0, sticky="ew", padx=10, pady=8)
+        location = ttk.Label(window)
+        location.grid(row=1, column=0, sticky="w", padx=10, pady=4)
+        source = tk.Text(window, wrap="none", font=("Consolas", 11), padx=10, pady=8)
+        source.grid(row=2, column=0, sticky="nsew")
+        vertical = ttk.Scrollbar(window, command=source.yview)
+        vertical.grid(row=2, column=1, sticky="ns")
+        horizontal = ttk.Scrollbar(window, orient="horizontal", command=source.xview)
+        horizontal.grid(row=3, column=0, sticky="ew")
+        source.configure(yscrollcommand=vertical.set, xscrollcommand=horizontal.set)
+
+        def display(event=None):
+            function = self.calculations[picker.get()]
+            path = Path(inspect.getfile(function))
+            lines, start = inspect.getsourcelines(function)
+            location.configure(text=f"{path.parent.name}/{path.name}   line {start}   {function.__name__}")
+            source.configure(state="normal")
+            source.delete("1.0", "end")
+            source.insert("1.0", "".join(lines))
+            source.configure(state="disabled")
+            source.yview_moveto(0)
+            source.xview_moveto(0)
+
+        picker.bind("<<ComboboxSelected>>", display)
+        picker.current(0)
+        display()

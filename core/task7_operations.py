@@ -18,6 +18,7 @@ def load_record(path):
 
 
 def direct_correlation(first, second):
+    """Normalized dot product at every circular shift of the second signal."""
     x, y = first.values, second.values
     if not x or len(x) != len(y):
         raise ValueError("Circular correlation requires two records of equal nonzero length.")
@@ -29,24 +30,41 @@ def direct_correlation(first, second):
         raise ValueError("Both recordings must have finite, nonzero energy.")
     n = len(x)
     wrapped = y + y
-    values = [sum(a*b for a, b in zip(x, wrapped[k:k+n])) / norm for k in range(n)]
+    values = []
+    for lag in range(n):
+        shifted = wrapped[lag:lag + n]
+        dot_product = sum(a * b for a, b in zip(x, shifted))
+        values.append(dot_product / norm)
     return Signal(list(range(n)), values, "Normalized correlation")
 
 
 def time_delay(correlation, fs):
+    """Use the strongest absolute peak and the lab's unsigned circular lag."""
     if not math.isfinite(fs) or fs <= 0:
         raise ValueError("Sampling frequency must be positive and finite.")
     lag = max(correlation.indices, key=lambda k: abs(correlation.values[k]))
     return lag, lag / fs
 
 
+def class_score(signal, folder):
+    """Take one signed maximum per recording, then average those peaks."""
+    files = sorted(Path(folder).glob("*.txt"))
+    if not files:
+        raise ValueError(f"No training recordings in {folder}")
+    peaks = []
+    for path in files:
+        template = load_record(path)
+        correlation = direct_correlation(signal, template)
+        peaks.append(max(correlation.values))
+    return mean(peaks)
+
+
 def classify(signal, class_a, class_b):
-    scores = []
-    for folder in (class_a, class_b):
-        files = sorted(Path(folder).glob("*.txt"))
-        if not files:
-            raise ValueError(f"No training recordings in {folder}")
-        scores.append(mean(max(direct_correlation(signal, load_record(p)).values) for p in files))
-    a, b = scores
-    label = "Tie" if math.isclose(a, b, abs_tol=1e-12) else ("A" if a > b else "B")
-    return label, a, b
+    """Compare both scores at full precision before formatting for display."""
+    score_a = class_score(signal, class_a)
+    score_b = class_score(signal, class_b)
+    if math.isclose(score_a, score_b, abs_tol=1e-12):
+        label = "Tie"
+    else:
+        label = "A" if score_a > score_b else "B"
+    return label, score_a, score_b

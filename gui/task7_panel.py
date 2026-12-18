@@ -1,13 +1,21 @@
 from pathlib import Path
 from tkinter import filedialog
-from core.task7_operations import classify, direct_correlation, load_record, time_delay
+from core.task7_operations import class_score, classify, direct_correlation, load_record, time_delay
 from core.lab_checks import CORRELATION, correlation_checks
 from .lab_panel import LabPanel
 
 
 class Task7Panel(LabPanel):
+    calculations = {
+        "Normalized circular correlation": direct_correlation,
+        "Peak lag and delay in seconds": time_delay,
+        "Classification - maximum per template and class average": class_score,
+        "Classification - A, B or tie": classify,
+    }
+
     def __init__(self, parent):
         super().__init__(parent)
+        self.button("Show calculation code", self.show_calculation_code)
         point = CORRELATION / "Point1 Correlation"
         self.first = self.field("First signal", point / "Corr_input signal1.txt", filedialog.askopenfilename)
         self.second = self.field("Second signal", point / "Corr_input signal2.txt", filedialog.askopenfilename)

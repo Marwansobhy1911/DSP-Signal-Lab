@@ -1,0 +1,364 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>دليل مناقشة تاسك 7 و8 | DSP Signal Lab</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f2f5f5;color:#172e3b;font:18px/1.95 "Segoe UI",Tahoma,Arial,sans-serif}
+main,header>div{max-width:960px;margin:auto;padding:24px}
+header{background:#0e3041;color:white;border-bottom:5px solid #32c2a7}
+header p{color:#cce8eb;margin:0}h1,h2,h3{line-height:1.5;margin:0 0 12px}h1{font-size:clamp(26px,4vw,38px)}h2{font-size:26px}h3{font-size:20px;color:#00695e;margin-top:22px}
+nav{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}nav a,button{font:inherit;font-size:16px;border:1px solid #66808c;background:#163f50;color:white;border-radius:8px;padding:4px 13px;text-decoration:none;cursor:pointer}nav a:hover,button:hover{background:#00695e}
+section{padding:clamp(16px,3vw,32px);background:white;border:1px solid #dce5e6;border-radius:14px;margin-bottom:22px}
+p{margin:8px 0 14px}bdi,code,pre,.eq,.num,output{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+code,pre,.eq,output{font-family:Consolas,"Courier New",monospace;font-size:.93em}
+code{color:#075e60;overflow-wrap:anywhere}.eq,pre{display:block;background:#eef5f6;padding:12px 17px;border-radius:7px;line-height:1.8;text-align:left;white-space:pre-wrap;overflow-wrap:anywhere;margin:12px 0}
+pre{background:#102d3d;color:#eaf9fa;font-size:15px;white-space:pre;overflow:auto}
+.note{border-right:4px solid #00877b;padding:9px 15px;background:#edf9f5}
+table{width:100%;border-collapse:collapse;font-size:16px;line-height:1.65}td,th{padding:9px;border-bottom:1px solid #dae4e6;text-align:start}th{background:#e2edef}tr:nth-child(even){background:#f7f9fa}
+.wrap{overflow:auto;margin:14px 0}summary{cursor:pointer;font-weight:600;color:#075e60;padding:6px 0}details{border-bottom:1px solid #d8e4e5;padding:5px 0}
+.lab{background:#f3f8f7;padding:16px;border-radius:10px;margin:18px 0}input{width:100%;accent-color:#007568;direction:ltr}output{display:block;text-align:left;color:#075e60;font-weight:700;overflow-wrap:anywhere}
+#bars{display:flex;align-items:end;justify-content:space-around;height:148px;direction:ltr;border-bottom:1px solid #687d86;gap:4px;margin:18px 0 32px}
+#bars div{background:#85b3c3;width:13%;position:relative;text-align:center}#bars span{position:absolute;left:50%;transform:translateX(-50%);bottom:-29px;font:15px Consolas,monospace}
+#bars .hit{background:#00796b;outline:2px solid #075e60}
+a{color:#00695e}footer{text-align:center}small{font-size:15px}
+@media(max-width:580px){main,header>div{padding:12px}body{font-size:17px}td,th{padding:6px}h2{font-size:22px}}
+@media print{body{background:white;font-size:12pt}section{border:0;margin:0;padding:10px}header{color:#172e3b;background:white}header p,header small{color:#172e3b}nav,button,input,footer{display:none}h2,h3{break-after:avoid}tr,.eq,.lab{break-inside:avoid}pre{white-space:pre-wrap;color:black;background:#eee}main{padding:0}}
+</style>
+<header><div><small dir="ltr">DSP Signal Lab</small>
+<h1>دليل مناقشة تاسك 7 و8</h1>
+<p>إزاي نقيس التشابه بين إشارتين، ونصمّم فلتر، ونوصل للحساب في الكود قدام المعيد؟</p>
+<nav><a href="#corr">الارتباط</a><a href="#delay">التأخير</a><a href="#classify">التصنيف</a><a href="#fir">تصميم الفلتر</a><a href="#apply">تطبيق الفلتر</a><a href="#source">فين الكود؟</a><button onclick="window.print()">طباعة</button></nav></div></header>
+<main>
+<section id="corr">
+<h2>تاسك 7 — إزاي نقيس التشابه؟</h2>
+<p>تخيّل إن ميكروفونين سجّلوا نفس الصوت، بس الصوت وصل للتاني متأخر شوية. لو قارنت كل عينة باللي قصادها فورًا، التشابه ممكن يطلع ضعيف. عشان كده بنثبّت الإشارة الأولى، ونحرّك التانية عينة كل مرة، ونحسب درجة التشابه عند كل إزاحة. ده اسمه <bdi>Correlation</bdi>.</p>
+<p>في اللاب بنستخدم ارتباط دائري مُطبّع <bdi>Normalized Circular Correlation</bdi>. «دائري» معناها إن العينة اللي بتخرج من أول الإشارة بترجع في آخرها. «مُطبّع» معناها إننا بنقسم على مقدار بيعتمد على طاقة الإشارتين، فلو ضاعفت شدة واحدة منهم بمعامل موجب، درجة التشابه هتفضل زي ما هي.</p>
+<h3>اقرأ القانون قبل التعويض</h3>
+<div class="eq">Eₓ = Σ x[n]²      Eᵧ = Σ y[n]²
+r[k] = Σ (x[n] × y[(n + k) mod N]) / √(Eₓ × Eᵧ)</div>
+<p><code>x</code> و<code>y</code> هما الإشارتين، و<code>N</code> عدد العينات في كل واحدة. <code>n</code> رقم العينة، و<code>k</code> عدد الخطوات اللي بنزحزح بيها الإشارة التانية. علامة <code>Σ</code> معناها اجمع من <code>n = 0</code> لحد <code>N − 1</code>. و<code>mod</code> بترجّعنا لأول الإشارة لما نوصل للنهاية. مثلًا <code>5 mod 5 = 0</code>.</p>
+<h3>مثال اللاب من <bdi>Point1 Correlation</bdi></h3>
+<div class="eq">x = [2, 1, 0, 0, 3]
+y = [3, 2, 1, 1, 5]
+Eₓ = 2² + 1² + 0² + 0² + 3² = 14
+Eᵧ = 3² + 2² + 1² + 1² + 5² = 40
+√(14 × 40) = √560 ≈ 23.6643</div>
+<p>عند أول إزاحة <code>k = 0</code> بنضرب كل عينتين قصاد بعض. مجموع الضرب <code>6 + 2 + 0 + 0 + 15 = 23</code>. نقسمه على <code>√560</code> فتطلع أول نقطة في الرسم <code>0.971927</code>. المقام ثابت لأن تدوير العينات بيغيّر ترتيبها فقط.</p>
+<div class="lab"><label for="lag">حرّك الإزاحة وشوف ترتيب العينات وحاصل الضرب عند كل خطوة</label>
+<input id="lag" type="range" min="0" max="4" value="0" step="1">
+<output id="calc" aria-live="polite"></output><div id="bars" role="img" aria-label="درجة الارتباط عند كل إزاحة من صفر لأربعة"></div></div>
+<div class="wrap"><table class="num"><thead><tr><th>k</th><th>Shifted y</th><th>Σ x × y</th><th>r[k]</th></tr></thead><tbody id="corrrows"></tbody></table></div>
+<p class="note">أعلى درجة هنا عند الإزاحة صفر. قيمة قريبة من <code>+1</code> معناها تطابق قوي في نفس الاتجاه. قيمة قريبة من <code>−1</code> معناها إن شكل الإشارة قريب بعد قلب الإشارة في السعة. لو طاقة أي إشارة صفر، المقام هيبقى صفر، وساعتها التطبيع غير معرّف.</p>
+</section>
+<section id="delay"><h2>التأخير الزمني — <bdi>Time Delay</bdi></h2>
+<p>افتح ملفّي <code>TD_input</code> في فولدر <bdi>Point2 Time analysis</bdi>. هنا عندنا 9 عينات ومعدل أخذ العينات <code>Fs = 100 Hz</code>. عايزين نعرف الإشارة التانية محتاجة تتحرك كام عينة عشان تتوافق مع الأولى.</p>
+<div class="eq">x       = [1, 2,   3, 1,    2, 6,   8, 2,    4]
+y       = [2, 6.1, 8, 2.02, 4, 1, 2.2, 3, 1.06]
+y (k=5) = [1, 2.2, 3, 1.06, 2, 6.1, 8, 2.02, 4]</div>
+<p>بعد التحريك خمس خطوات، القيم بقت قريبة جدًا من بعض. أكبر قيمة مطلقة للارتباط حوالي <code>0.999840</code> ومكانها <code>k = 5</code>. بنستخدم <strong>مكان القمة</strong> عشان نحسب الزمن.</p>
+<div class="eq">Ts = 1 / Fs = 1 / 100 = 0.01 s
+Delay = k / Fs = 5 / 100 = 0.05 s = 50 ms</div>
+<p><code>Ts</code> هو الزمن بين عينتين متتاليتين. لو اتسألت ليه بنقسم على <code>Fs</code>، قول إن كل عينة بتاخد جزء من الثانية مقداره <code>1/Fs</code>. وبما إن التحريك دائري، خمس خطوات لقدّام في 9 عينات تكافئ أربع خطوات لورا. البرنامج بيعرض الإزاحة الموجبة حسب المطلوب في اللاب.</p></section>
+<section id="classify"><h2>التصنيف — الإشارة أقرب لأنهي فئة؟</h2>
+<p>عندنا تسجيلات لحركة العين <bdi>EOG</bdi>. في فولدر <bdi>Class 1</bdi> خمس تسجيلات لحركة لتحت، ودي الفئة <code>A</code>. وفي <bdi>Class 2</bdi> خمس تسجيلات لحركة لفوق، ودي الفئة <code>B</code>. كل تسجيل معروف بنستخدمه كمرجع اسمه <bdi>Template</bdi>.</p>
+<p>خد <code>Test1.txt</code> وقارنه بكل تسجيل لوحده. كل مقارنة بتدّيك منحنى ارتباط فيه 251 قيمة. احتفظ بأكبر قيمة من كل منحنى، وبعد كده احسب متوسط الخمس قمم في كل فئة. الفئة صاحبة المتوسط الأعلى هي اختيار البرنامج.</p>
+<div class="eq">peakᵢ = max(rᵢ[k])
+score = (peak₁ + peak₂ + peak₃ + peak₄ + peak₅) / 5</div>
+<div class="wrap"><table class="num"><thead><tr><th>Template</th><th>A · Down</th><th>B · Up</th></tr></thead><tbody id="peaks"></tbody></table></div>
+<p>في <code>Test1</code>، الفئة <code>B</code> كسبت بفارق حوالي <code>0.000021676</code>. لو قرّبت لـ3 منازل قبل المقارنة، الاتنين هيظهروا <code>0.999</code>. بنقارن بالدقة الكاملة، وبنقرّب للعرض بس. الأرقام دي درجات تشابه، ومينفعش تقراها كنسبة ثقة في التشخيص.</p>
+<p>في <code>Test2</code>، متوسط <code>A = 0.998996055</code> ومتوسط <code>B = 0.998764826</code>، إذن الاختيار <code>A</code>. لو الدرجتين متساويتين في حدود الدقة العددية، البرنامج بيرجع <code>Tie</code>.</p>
+<p class="note"><strong>ليه بنستخدم <code>max</code> بطريقتين؟</strong> في التأخير بندوّر على أقوى توافق بالقيمة المطلقة. في التصنيف بناخد أعلى قيمة بإشارتها. لو القيم <code>[−0.99, 0.60]</code>، التأخير يختار مكان أول قيمة، والتصنيف يحتفظ بـ<code>0.60</code> للتسجيل ده.</p>
+</section>
+<section id="fir"><h2>تاسك 8 — تصميم فلتر <bdi>FIR</bdi></h2>
+<p>تخيّل إن عندك تسجيل قلب فيه تغيّرات سريعة عايز تقلّلها. فلتر <bdi>Low Pass</bdi> بيسمح بمرور الترددات المنخفضة ويضعّف العالية. كل عينة خرج هي مجموع عينات من الدخل، كل واحدة مضروبة في وزن. الأوزان دي هي معاملات الفلتر <bdi>Coefficients</bdi> أو <bdi>Taps</bdi>.</p>
+<p>اختصار <bdi>FIR</bdi> معناه <bdi>Finite Impulse Response</bdi>. لو دخلت نبضة واحدة، الخرج بيبقى معاملات الفلتر، وبعد عدد محدود من العينات بينتهي. بنبدأ باستجابة مثالية ممتدة <code>hd[n]</code>، ونختار جزء منها ونضربه في نافذة <code>w[n]</code> عشان نتحكم في أثر قطع الاستجابة.</p>
+<h3>١. اختار النافذة من التوهين</h3>
+<p><code>As</code> مقدار التوهين المطلوب في نطاق المنع بالديسيبل. <code>ΔF</code> عرض المنطقة اللي الفلتر بيتدرّج فيها من المرور للمنع بالهرتز. <code>C</code> ثابت من جدول اللاب بنستخدمه لحساب عدد المعاملات.</p>
+<div class="wrap"><table class="num"><tr><th>As (dB)</th><th>Window</th><th>C</th></tr><tr><td>0 &lt; As ≤ 21</td><td>Rectangular</td><td>0.9</td></tr><tr><td>21 &lt; As ≤ 44</td><td>Hann</td><td>3.1</td></tr><tr><td>44 &lt; As ≤ 53</td><td>Hamming</td><td>3.3</td></tr><tr><td>53 &lt; As ≤ 74</td><td>Blackman</td><td>5.5</td></tr></table></div>
+<h3>٢. احسب طول الفلتر وعدّل التردد</h3>
+<div class="eq">Δf = ΔF / Fs
+N = ceil(C / Δf)
+b = ΔF / 2</div>
+<p><code>ceil</code> بتقرّب لفوق. لو الناتج زوجي زوّد واحد عشان يبقى فيه معامل واحد في النص وعدد متساوي على الجانبين. <code>b</code> نص عرض الانتقال بالهرتز. بنعدّل الحد بحيث القطع المثالي يقع في نص منطقة الانتقال، وبعدها بنقسم على <code>Fs</code> عشان نحصل على تردد بوحدة دورة لكل عينة.</p>
+<div class="wrap"><table><tr><th>النوع</th><th>بيعدّي إيه؟</th><th>الحدود بعد التعديل والتطبيع</th></tr>
+<tr><td><bdi>Low Pass</bdi></td><td>المنخفض</td><td class="num">(Fc + b) / Fs</td></tr>
+<tr><td><bdi>High Pass</bdi></td><td>العالي</td><td class="num">(Fc − b) / Fs</td></tr>
+<tr><td><bdi>Band Pass</bdi></td><td>جوه النطاق</td><td class="num">(F₁ − b) / Fs , (F₂ + b) / Fs</td></tr>
+<tr><td><bdi>Band Stop</bdi></td><td>برّه النطاق</td><td class="num">(F₁ + b) / Fs , (F₂ − b) / Fs</td></tr></table></div>
+<p><code>Fc</code> تردد القطع، و<code>F₁</code> و<code>F₂</code> الحدّين السفلي والعلوي. بعد التطبيع لازم الحدود تفضل بين صفر و<code>0.5</code> وبالترتيب الصحيح.</p>
+<h3>٣. مثال محلول من أول حالتين</h3>
+<p>المطلوب فلتر <bdi>Low Pass</bdi> بتوهين <code>50 dB</code>. من الجدول بنختار <bdi>Hamming</bdi>.</p>
+<div class="eq">Fs = 8000 Hz     Fc = 1500 Hz     ΔF = 500 Hz
+Δf = 500 / 8000 = 0.0625
+N = ceil(3.3 / 0.0625) = ceil(52.8) = 53
+f = (1500 + 250) / 8000 = 0.21875</div>
+<p>عندنا 53 معامل، من <code>−26</code> إلى <code>+26</code>. هنحسب المعامل اللي في النص واللي جنبه. <code>n</code> هنا مكان المعامل بالنسبة للمركز، و<code>f</code> هو التردد بعد التعديل والتطبيع.</p>
+<div class="eq">hd[0] = 2f
+hd[n] = sin(2πfn) / (πn)    (n ≠ 0)
+w[n] = 0.54 + 0.46 cos(2πn / N)
+h[n] = hd[n] × w[n]</div>
+<p>عند الصفر بنستخدم قيمة النهاية <code>2f</code> عشان التعويض المباشر بيؤدي لقسمة على صفر. الزوايا هنا بالراديان.</p>
+<div class="eq">h[0] = 2 × 0.21875 × 1 = 0.4375
+hd[1] = sin(0.4375π) / π ≈ 0.312194
+w[1] = 0.54 + 0.46 cos(2π / 53) ≈ 0.996771
+h[1] ≈ 0.311186 = h[−1]  (rounded)</div>
+<p>الاستجابة والنافذة متماثلتين حوالين الصفر. عشان كده بنحسب 27 قيمة من الصفر لحد 26، ونعكس الـ26 قيمة اللي بعد الصفر عشان نكمّل النصف التاني.</p>
+<h3>٤. إزاي نطلع باقي الأنواع؟</h3>
+<p>سمّي استجابة الـ<bdi>Low Pass</bdi> المثالية <code>L</code>. لو فيه حدين، <code>L₁</code> للحد الأصغر و<code>L₂</code> للأكبر. النبضة <code>δ[n]</code> قيمتها واحد عند الصفر وصفر في باقي الأماكن.</p>
+<div class="wrap"><table class="num"><tr><th>Case</th><th>Filter</th><th>hd[n]</th><th>f</th><th>N</th><th>h[0]</th></tr>
+<tr><td>1, 2</td><td>Low Pass</td><td>L</td><td>0.21875</td><td>53</td><td>0.4375</td></tr>
+<tr><td>3, 4</td><td>High Pass</td><td>δ − L</td><td>0.15625</td><td>89</td><td>0.6875</td></tr>
+<tr><td>5, 6</td><td>Band Pass</td><td>L₂ − L₁</td><td>0.125, 0.275</td><td>111</td><td>0.3</td></tr>
+<tr><td>7, 8</td><td>Band Stop</td><td>δ − (L₂ − L₁)</td><td>0.175, 0.225</td><td>111</td><td>0.9</td></tr></table></div>
+<p>مثلًا في <bdi>Band Pass</bdi>، الحدين <code>150 Hz</code> و<code>250 Hz</code>، وعرض الانتقال <code>50 Hz</code>، ومعدل أخذ العينات <code>1000 Hz</code>. بعد طرح وإضافة 25 والتطبيع بنحصل على <code>0.125</code> و<code>0.275</code>. المعامل الأوسط بيساوي <code>2 × (0.275 − 0.125) = 0.3</code>.</p>
+<details><summary>قوانين النوافذ الأربعة المستخدمة في المشروع</summary><div class="eq">Rectangular: w[n] = 1
+Hann:        w[n] = 0.5 + 0.5 cos(2πn/N)
+Hamming:     w[n] = 0.54 + 0.46 cos(2πn/N)
+Blackman:    θ = 2πn/(N − 1)
+             w[n] = 0.42 + 0.5 cos(θ) + 0.08 cos(2θ)</div><p>الإشارات الموجبة في القوانين مرتبطة باختيار الصفر في مركز النافذة. لاحظ إن المقام في <bdi>Blackman</bdi> هو <code>N − 1</code> حسب تنفيذ اللاب.</p></details>
+</section>
+<section id="apply"><h2>تطبيق الفلتر بطريقتين</h2>
+<h3>الطريقة المباشرة — <bdi>Convolution</bdi></h3>
+<p>في التصميم ضربنا كل معامل مثالي في قيمة النافذة عند نفس المكان. عشان نطبّق الفلتر على الإشارة، كل عينة خرج بتجمع مساهمات أكتر من عينة دخل. خُد مثال صغير بمعاملين لتوضيح عملية الالتفاف.</p>
+<div class="eq">y[n] = Σ x[k] × h[n − k]
+x = [1, 2, 3]      h = [0.5, 0.5]
+y[0] = 1 × 0.5 = 0.5
+y[1] = 1 × 0.5 + 2 × 0.5 = 1.5
+y[2] = 2 × 0.5 + 3 × 0.5 = 2.5
+y[3] = 3 × 0.5 = 1.5</div>
+<h3>طريقة التردد — <bdi>DFT / IDFT</bdi></h3>
+<p>لو طول الدخل <code>M</code> وعدد المعاملات <code>N</code>، طول الخرج الخطي <code>M + N − 1</code> للعينات المتتالية. هنا الناتج 4، فنكمّل كل إشارة بأصفار لحد 4 قبل التحويل. كده آخر الخرج مش هيلفّ ويتجمع على أوله.</p>
+<div class="eq">X = DFT([1, 2, 3, 0]) = [6, −2 − 2j, 2, −2 + 2j]
+H = DFT([0.5, 0.5, 0, 0]) = [1, 0.5 − 0.5j, 0, 0.5 + 0.5j]
+Y[k] = X[k] × H[k]
+Y = [6, −2, 0, −2]
+IDFT(Y) = [0.5, 1.5, 2.5, 1.5]</div>
+<p><code>j² = −1</code>. بنضرب كل معامل مركّب في اللي قصاده عشان نحتفظ بالمقدار والطور. النتيجة هي نفس الأربع عينات. اسمها في التكليف <bdi>Fast Method</bdi>، وسرعتها الفعلية بتعتمد على تنفيذ التحويل. المشروع بيستخدم <bdi>DFT</bdi> المباشر من تاسك 6، فممكن الطريقة دي تاخد وقت أطول.</p>
+<h3>تجربة قدام المعيد</h3>
+<p>حمّل <code>Filter Specifications.txt</code> و<code>ecg400.txt</code> من <bdi>Testcase 2</bdi>. اعرض الـ53 معامل واحفظهم، وبعدها شغّل <bdi>Filter and plot both methods</bdi>. الخرج طوله <code>400 + 53 − 1 = 452</code>، وأول وآخر فهرس هما <code>−26</code> و<code>425</code>. لو الرسمين فوق بعض، بص على أكبر فرق عددي فوق الرسم.</p>
+<p>زرار <bdi>Verify all FIR cases</bdi> بيقارن المعاملات في الحالات الفردية، وبيقارن كل طريقة على حدة بخرج القلب المرجعي في الحالات الزوجية. دالة <code>CompareSignals</code> بتراجع عدد العينات والفهارس، ولازم الفرق المطلق لكل عينة يبقى أقل من <code>0.01</code>.</p></section>
+<section id="source"><h2>لو المعيد قال لك «ورّيني الحساب»</h2>
+<p>من تاسك 7 أو 8 اضغط <bdi>Show calculation code</bdi> واختار اسم العملية. هتلاقي اسم الملف ورقم السطر والدالة. تقدر كمان تفتح أي سؤال تحت وتشوف نسخة الدالة وقت إعداد الدليل.</p>
+<p>في <bdi>VS Code</bdi> اضغط <code>F12</code> على اسم الدالة، أو ابحث عن <code>def class_score(</code> داخل <code>core/*.py</code>. السطر اللي فيه <code>def</code> بيعرف الدالة، و<code>import</code> بيخلّيها متاحة في ملف تاني. ظهورها في الواجهة والاختبارات معناه إنهم بيستخدموها.</p>
+<details><summary>فين التدوير ومجموع الضرب والتطبيع؟ <code>direct_correlation</code></summary><code>core/task7_operations.py ⁦(line 20)⁩</code><pre dir="ltr">def direct_correlation(first, second):
+    """Normalized dot product at every circular shift of the second signal."""
+    x, y = first.values, second.values
+    if not x or len(x) != len(y):
+        raise ValueError("Circular correlation requires two records of equal nonzero length.")
+    for signal in (first, second):
+        if signal.indices[-1] - signal.indices[0] + 1 != len(signal.values):
+            raise ValueError("Correlation requires consecutive sample indices.")
+    norm = math.hypot(*x) * math.hypot(*y)
+    if not math.isfinite(norm) or norm == 0:
+        raise ValueError("Both recordings must have finite, nonzero energy.")
+    n = len(x)
+    wrapped = y + y
+    values = []
+    for lag in range(n):
+        shifted = wrapped[lag:lag + n]
+        dot_product = sum(a * b for a, b in zip(x, shifted))
+        values.append(dot_product / norm)
+    return Signal(list(range(n)), values, "Normalized correlation")
+</pre></details>
+<details><summary>فين مكان القمة وتحويله لثواني؟ <code>time_delay</code></summary><code>core/task7_operations.py ⁦(line 41)⁩</code><pre dir="ltr">def time_delay(correlation, fs):
+    """Use the strongest absolute peak and the lab's unsigned circular lag."""
+    if not math.isfinite(fs) or fs &lt;= 0:
+        raise ValueError("Sampling frequency must be positive and finite.")
+    lag = max(correlation.indices, key=lambda k: abs(correlation.values[k]))
+    return lag, lag / fs
+</pre></details>
+<details><summary>فين أعلى قيمة لكل تسجيل ومتوسط الفئة؟ <code>class_score</code></summary><code>core/task7_operations.py ⁦(line 49)⁩</code><pre dir="ltr">def class_score(signal, folder):
+    """Take one signed maximum per recording, then average those peaks."""
+    files = sorted(Path(folder).glob("*.txt"))
+    if not files:
+        raise ValueError(f"No training recordings in {folder}")
+    peaks = []
+    for path in files:
+        template = load_record(path)
+        correlation = direct_correlation(signal, template)
+        peaks.append(max(correlation.values))
+    return mean(peaks)
+</pre></details>
+<details><summary>فين قرار التصنيف والتعادل؟ <code>classify</code></summary><code>core/task7_operations.py ⁦(line 62)⁩</code><pre dir="ltr">def classify(signal, class_a, class_b):
+    """Compare both scores at full precision before formatting for display."""
+    score_a = class_score(signal, class_a)
+    score_b = class_score(signal, class_b)
+    if math.isclose(score_a, score_b, abs_tol=1e-12):
+        label = "Tie"
+    else:
+        label = "A" if score_a &gt; score_b else "B"
+    return label, score_a, score_b
+</pre></details>
+<details><summary>فين اختيار النافذة حسب التوهين؟ <code>select_window</code></summary><code>core/task8_operations.py ⁦(line 20)⁩</code><pre dir="ltr">def select_window(attenuation):
+    """Return the window and its length factor for the requested dB attenuation."""
+    windows = [(21, "Rectangular", 0.9), (44, "Hann", 3.1),
+               (53, "Hamming", 3.3), (74, "Blackman", 5.5)]
+    for limit, window, factor in windows:
+        if attenuation &lt;= limit:
+            return window, factor
+    raise ValueError("The lab windows support attenuation up to 74 dB.")
+</pre></details>
+<details><summary>فين حساب عدد المعاملات وتعديله لفردي؟ <code>filter_length</code></summary><code>core/task8_operations.py ⁦(line 30)⁩</code><pre dir="ltr">def filter_length(factor, fs, transition):
+    """Round the estimated tap count upward to the next odd integer."""
+    length = math.ceil(factor * fs / transition)
+    if length % 2 == 0:
+        length += 1
+    return length
+</pre></details>
+<details><summary>فين تعديل الترددات والتطبيع؟ <code>normalized_edges</code></summary><code>core/task8_operations.py ⁦(line 38)⁩</code><pre dir="ltr">def normalized_edges(kind, specs, fs, transition):
+    """Shift each edge by half the transition width, then convert Hz to cycles/sample."""
+    half = transition / 2
+    if kind in ("low pass", "high pass"):
+        fc = float(specs["fc"])
+        edges = [(fc + (half if kind == "low pass" else -half)) / fs]
+        valid = 0 &lt; fc &lt; fs / 2
+    elif kind in ("band pass", "band stop"):
+        f1, f2 = float(specs["f1"]), float(specs["f2"])
+        offset = half if kind == "band pass" else -half
+        edges = [(f1 - offset) / fs, (f2 + offset) / fs]
+        valid = 0 &lt; f1 &lt; f2 &lt; fs / 2 and edges[0] &lt; edges[1]
+    else:
+        raise ValueError("Unknown filter type.")
+    if not valid or not all(0 &lt; f &lt; 0.5 for f in edges):
+        raise ValueError("Check frequency order and transition width against Nyquist.")
+
+    return edges
+</pre></details>
+<details><summary>فين الاستجابة المثالية وحالة الصفر؟ <code>ideal_response</code></summary><code>core/task8_operations.py ⁦(line 58)⁩</code><pre dir="ltr">def ideal_response(kind, edges, n):
+    """Combine ideal low-pass responses and use spectral inversion where needed."""
+    def low_pass(frequency):
+        if n == 0:
+            return 2 * frequency
+        return math.sin(2 * math.pi * frequency * n) / (math.pi * n)
+
+    response = low_pass(edges[0])
+    if len(edges) == 2:
+        response = low_pass(edges[1]) - response
+    if kind in ("high pass", "band stop"):
+        impulse = 1 if n == 0 else 0
+        return impulse - response
+    return response
+</pre></details>
+<details><summary>فين قوانين النوافذ؟ <code>window_weight</code></summary><code>core/task8_operations.py ⁦(line 74)⁩</code><pre dir="ltr">def window_weight(window, n, length):
+    """Centered window w[n] using the lab's denominators."""
+    angle = 2 * math.pi * n / length
+    if window == "Hann":
+        return 0.5 + 0.5 * math.cos(angle)
+    if window == "Hamming":
+        return 0.54 + 0.46 * math.cos(angle)
+    if window == "Blackman":
+        angle = 2 * math.pi * n / (length - 1)
+        return 0.42 + 0.5 * math.cos(angle) + 0.08 * math.cos(2 * angle)
+    return 1.0
+</pre></details>
+<details><summary>فين ضرب النافذة وعكس المعاملات؟ <code>design_filter</code></summary><code>core/task8_operations.py ⁦(line 87)⁩</code><pre dir="ltr">def design_filter(specs):
+    """Design symmetric FIR taps h[n] = hd[n] * w[n]."""
+    kind = specs["filtertype"].lower()
+    fs = float(specs["fs"])
+    attenuation = float(specs["stopbandattenuation"])
+    transition = float(specs["transitionband"])
+    if not all(math.isfinite(v) and v &gt; 0 for v in (fs, attenuation, transition)):
+        raise ValueError("Fs, attenuation and transition width must be positive finite numbers.")
+    window, factor = select_window(attenuation)
+    edges = normalized_edges(kind, specs, fs, transition)
+    length = filter_length(factor, fs, transition)
+    radius = length // 2
+    indices = list(range(-radius, radius + 1))
+    right_half = []
+    for n in range(radius + 1):
+        ideal = ideal_response(kind, edges, n)
+        weight = window_weight(window, n, length)
+        right_half.append(ideal * weight)
+    values = right_half[:0:-1] + right_half
+    return Signal(indices, values, f"{kind.title()} FIR"), window
+</pre></details>
+<details><summary>فين جمع نواتج الالتفاف في تاسك 5؟ <code>convolve_signals</code></summary><code>core/task5_operations.py ⁦(line 88)⁩</code><pre dir="ltr">def convolve_signals(first: Signal, second: Signal, name: str | None = None) -&gt; Signal:
+    """Compute discrete-time linear convolution of two signals:
+        y[n] = sum_k x1[k] * x2[n - k]
+    """
+    if not first.indices or not second.indices:
+        raise ValueError("Both signals must be non-empty to perform convolution.")
+
+    out_map: dict[int, float] = {}
+    for i1, v1 in zip(first.indices, first.values):
+        for i2, v2 in zip(second.indices, second.values):
+            idx = i1 + i2
+            out_map[idx] = out_map.get(idx, 0.0) + v1 * v2
+
+    sig_name = name or f"{first.name} * {second.name}"
+    return Signal(
+        indices=list(out_map.keys()),
+        values=list(out_map.values()),
+        name=sig_name,
+    )
+</pre></details>
+<details><summary>فين إضافة الأصفار وضرب الطيفين؟ <code>filter_both</code></summary><code>core/task8_operations.py ⁦(line 109)⁩</code><pre dir="ltr">def filter_both(signal, taps):
+    direct = convolve_signals(signal, taps)
+    # Preserve the time origin and zero-fill missing indices before transforming.
+    length = direct.indices[-1] - direct.indices[0] + 1
+    def spectrum(record):
+        padded = [0.0] * length
+        for index, value in zip(record.indices, record.values):
+            padded[index - record.indices[0]] = value
+        return fourier_transform(padded)
+    signal_spectrum = spectrum(signal)
+    filter_spectrum = spectrum(taps)
+    product = [a * b for a, b in zip(signal_spectrum, filter_spectrum)]
+    values = fourier_transform(product, inverse=True)
+    origin = direct.indices[0]
+    frequency = Signal(direct.indices, [values[i-origin].real for i in direct.indices], "DFT product / IDFT")
+    return direct, frequency
+</pre></details>
+<details><summary>فين معادلة فورييه المشتركة من تاسك 6؟ <code>fourier_transform</code></summary><code>core/task6_operations.py ⁦(line 16)⁩</code><pre dir="ltr">def fourier_transform(
+    samples: Sequence[complex | float],
+    *,
+    inverse: bool = False,
+) -&gt; list[complex]:
+    """Unified Discrete Fourier Transform (DFT) and Inverse DFT (IDFT).
+
+    Uses a single shared transform kernel parameterized by direction:
+        - Forward DFT (inverse=False):
+            X[k] = sum_{n=0}^{N-1} x[n] * exp(-j * 2 * pi * k * n / N)
+        - Inverse IDFT (inverse=True):
+            x[n] = (1 / N) * sum_{k=0}^{N-1} X[k] * exp(+j * 2 * pi * k * n / N)
+    """
+    n_len = len(samples)
+    if n_len == 0:
+        raise ValueError("Input sequence cannot be empty.")
+
+    sign = 1.0 if inverse else -1.0
+    scale = (1.0 / n_len) if inverse else 1.0
+    base_angle = sign * 2.0 * math.pi / n_len
+
+    transformed: list[complex] = []
+    for m in range(n_len):
+        acc = 0j
+        for r, val in enumerate(samples):
+            angle = base_angle * m * r
+            acc += complex(val) * complex(math.cos(angle), math.sin(angle))
+        transformed.append(acc * scale)
+    return transformed
+</pre></details>
+</section>
+<footer><a href="#">ارجع لأول الدليل</a></footer></main>
+<script>
+const x=[2,1,0,0,3],y=[3,2,1,1,5],norm=Math.sqrt(560);
+const get=id=>document.getElementById(id);
+const shifts=y.map((_,k)=>{const shifted=y.slice(k).concat(y.slice(0,k));const products=x.map((v,i)=>v*shifted[i]);const sum=products.reduce((a,b)=>a+b,0);return {shifted,products,sum,score:sum/norm}});
+shifts.forEach((s,k)=>{
+ get('corrrows').insertAdjacentHTML('beforeend','<tr><td>'+k+'</td><td>['+s.shifted.join(', ')+']</td><td>'+s.sum+'</td><td>'+s.score.toFixed(6)+'</td></tr>');
+ const bar=document.createElement('div');bar.style.height=(100*s.score)+'%';bar.innerHTML='<span>k='+k+'</span>';bar.title=s.score.toFixed(6);get('bars').append(bar);
+});
+function update(){
+ const k=Number(get('lag').value),s=shifts[k];
+ get('calc').innerHTML='k = '+k+'<br>y = ['+s.shifted.join(', ')+']<br>'+s.products.join(' + ')+' = '+s.sum+'<br>r['+k+'] = '+s.sum+' / √560 ≈ '+s.score.toFixed(6);
+ Array.from(get('bars').children).forEach((bar,i)=>bar.classList.toggle('hit',i===k));
+}
+get('lag').addEventListener('input',update);update();
+const peaks=[[0.9991106621334773,0.9992356274488567,0.9991009853760177,0.9982802278984546,0.9990932021368508],[0.9991828018834535,0.9977243376184781,0.9991333665874451,0.9993978208305541,0.9994907595206427]];
+for(let i=0;i<6;i++){
+ const scores=peaks.map(list=>(i<5?list[i]:list.reduce((a,b)=>a+b,0)/list.length).toFixed(9));
+ get('peaks').insertAdjacentHTML('beforeend','<tr><td>'+(i===5?'Mean':i+1)+'</td><td>'+scores.join('</td><td>')+'</td></tr>');
+}
+</script></html>

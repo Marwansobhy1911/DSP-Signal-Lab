@@ -17,18 +17,26 @@ def read_specs(path):
     return specs
 
 
-def design_filter(specs):
-    kind = specs["filtertype"].lower()
-    fs, attenuation, transition = (float(specs[k]) for k in ("fs", "stopbandattenuation", "transitionband"))
-    if not all(math.isfinite(v) and v > 0 for v in (fs, attenuation, transition)):
-        raise ValueError("Fs, attenuation and transition width must be positive finite numbers.")
+def select_window(attenuation):
+    """Return the window and its length factor for the requested dB attenuation."""
     windows = [(21, "Rectangular", 0.9), (44, "Hann", 3.1),
                (53, "Hamming", 3.3), (74, "Blackman", 5.5)]
     for limit, window, factor in windows:
         if attenuation <= limit:
-            break
-    else:
-        raise ValueError("The lab windows support attenuation up to 74 dB.")
+            return window, factor
+    raise ValueError("The lab windows support attenuation up to 74 dB.")
+
+
+def filter_length(factor, fs, transition):
+    """Round the estimated tap count upward to the next odd integer."""
+    length = math.ceil(factor * fs / transition)
+    if length % 2 == 0:
+        length += 1
+    return length
+
+
+def normalized_edges(kind, specs, fs, transition):
+    """Shift each edge by half the transition width, then convert Hz to cycles/sample."""
     half = transition / 2
     if kind in ("low pass", "high pass"):
         fc = float(specs["fc"])
@@ -44,25 +52,57 @@ def design_filter(specs):
     if not valid or not all(0 < f < 0.5 for f in edges):
         raise ValueError("Check frequency order and transition width against Nyquist.")
 
-    length = math.ceil(factor * fs / transition) | 1
+    return edges
+
+
+def ideal_response(kind, edges, n):
+    """Combine ideal low-pass responses and use spectral inversion where needed."""
+    def low_pass(frequency):
+        if n == 0:
+            return 2 * frequency
+        return math.sin(2 * math.pi * frequency * n) / (math.pi * n)
+
+    response = low_pass(edges[0])
+    if len(edges) == 2:
+        response = low_pass(edges[1]) - response
+    if kind in ("high pass", "band stop"):
+        impulse = 1 if n == 0 else 0
+        return impulse - response
+    return response
+
+
+def window_weight(window, n, length):
+    """Centered window w[n] using the lab's denominators."""
+    angle = 2 * math.pi * n / length
+    if window == "Hann":
+        return 0.5 + 0.5 * math.cos(angle)
+    if window == "Hamming":
+        return 0.54 + 0.46 * math.cos(angle)
+    if window == "Blackman":
+        angle = 2 * math.pi * n / (length - 1)
+        return 0.42 + 0.5 * math.cos(angle) + 0.08 * math.cos(2 * angle)
+    return 1.0
+
+
+def design_filter(specs):
+    """Design symmetric FIR taps h[n] = hd[n] * w[n]."""
+    kind = specs["filtertype"].lower()
+    fs = float(specs["fs"])
+    attenuation = float(specs["stopbandattenuation"])
+    transition = float(specs["transitionband"])
+    if not all(math.isfinite(v) and v > 0 for v in (fs, attenuation, transition)):
+        raise ValueError("Fs, attenuation and transition width must be positive finite numbers.")
+    window, factor = select_window(attenuation)
+    edges = normalized_edges(kind, specs, fs, transition)
+    length = filter_length(factor, fs, transition)
     radius = length // 2
     indices = list(range(-radius, radius + 1))
-    values = []
-    for n in indices:
-        lp = [2*f if n == 0 else math.sin(2*math.pi*f*n)/(math.pi*n) for f in edges]
-        ideal = lp[0] if len(lp) == 1 else lp[1] - lp[0]
-        if kind in ("high pass", "band stop"):
-            ideal = int(n == 0) - ideal
-        angle = 2 * math.pi * n / length
-        weight = 1.0
-        if window == "Hann":
-            weight = 0.5 + 0.5 * math.cos(angle)
-        elif window == "Hamming":
-            weight = 0.54 + 0.46 * math.cos(angle)
-        elif window == "Blackman":
-            angle = 2 * math.pi * n / (length - 1)
-            weight = 0.42 + 0.5 * math.cos(angle) + 0.08 * math.cos(2 * angle)
-        values.append(ideal * weight)
+    right_half = []
+    for n in range(radius + 1):
+        ideal = ideal_response(kind, edges, n)
+        weight = window_weight(window, n, length)
+        right_half.append(ideal * weight)
+    values = right_half[:0:-1] + right_half
     return Signal(indices, values, f"{kind.title()} FIR"), window
 
 
@@ -75,7 +115,9 @@ def filter_both(signal, taps):
         for index, value in zip(record.indices, record.values):
             padded[index - record.indices[0]] = value
         return fourier_transform(padded)
-    product = [a*b for a, b in zip(spectrum(signal), spectrum(taps))]
+    signal_spectrum = spectrum(signal)
+    filter_spectrum = spectrum(taps)
+    product = [a * b for a, b in zip(signal_spectrum, filter_spectrum)]
     values = fourier_transform(product, inverse=True)
     origin = direct.indices[0]
     frequency = Signal(direct.indices, [values[i-origin].real for i in direct.indices], "DFT product / IDFT")
